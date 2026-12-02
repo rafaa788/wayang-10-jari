@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Wayang 10 Jari — Kontrol Kamera Laptop</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Cinzel Decorative & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- MediaPipe Hands & Camera Utils (Pinned Stable CDN) -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils@0.3.1675466862/camera_utils.js" crossorigin="anonymous"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            wayang: ['Cinzel Decorative', 'Georgia', 'serif'],
+          },
+          colors: {
+            jati: {
+              950: '#160D07',
+              900: '#24150C',
+              800: '#382113',
+              700: '#4E2F1B',
+            },
+            emas: {
+              300: '#FDE68A',
+              400: '#FBBF24',
+              500: '#F59E0B',
+              600: '#D97706',
+            },
+            kelir: {
+              light: '#FDF8EC',
+              warm: '#F5E6C8',
+              mid: '#E7CFA1',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #160D07;
+      color: #FDF8EC;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .font-wayang {
+      font-family: 'Cinzel Decorative', Georgia, serif;
+    }
+
+    /* Custom slider styling */
+    input[type="range"].nusantara-range {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].nusantara-range::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 9999px;
+      background: rgba(251, 191, 36, 0.25);
+    }
+    input[type="range"].nusantara-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #F59E0B;
+      border: 2px solid #24150C;
+      margin-top: -5px;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+    }
+
+    /* Subtle batik corner motif */
+    .nusantara-panel {
+      background: linear-gradient(145deg, rgba(36, 21, 12, 0.88), rgba(22, 13, 7, 0.92));
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+      50% { box-shadow: 0 0 0 12px rgba(245, 158, 11, 0); }
+    }
+    .btn-pulse-gold {
+      animation: pulseGold 2.4s infinite;
+    }
+  </style>
+</head>
+<body class="w-screen h-screen relative overflow-hidden">
+
+  <!-- FULL-SCREEN KELIR STAGE CANVAS -->
+  <canvas id="kelirCanvas" class="fixed inset-0 w-full h-full block z-0"></canvas>
+
+  <!-- TOP BAR: BRAND, CAMERA STATUS, TOKOh SELECTOR & QUICK CONTROLS -->
+  <header class="fixed top-0 inset-x-0 z-20 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & Camera Status Pill -->
+    <div class="nusantara-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-jati-950 flex items-center justify-center shadow-md shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L14.8 7.5L20 5.5L17.5 12L21 15L12 22L3 15L6.5 12L4 5.5L9.2 7.5L12 2Z" />
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-wayang text-sm sm:text-base font-bold text-amber-300 tracking-wide leading-none">
+            AI Wayang 10 Jari
+          </h1>
+          <span class="hidden md:inline-block text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-semibold">
+            Kontrol Kamera Laptop
+          </span>
+        </div>
+        <div class="flex items-center gap-1.5 mt-1">
+          <span id="camStatusDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="camStatusText" class="text-[11px] font-medium text-amber-100/90">
+            Menunggu Izin Kamera Laptop
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Controls: Tokoh Selector, Voice, Gamelan, Calibration -->
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+      <!-- Tokoh Wayang Selector -->
+      <div class="nusantara-panel rounded-xl p-1 flex items-center gap-1">
+        <button data-tokoh="arjuna" type="button" class="tokoh-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500 text-jati-950 transition-all">
+          Arjuna
+        </button>
+        <button data-tokoh="gatotkaca" type="button" class="tokoh-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-200 hover:bg-amber-500/20 transition-all">
+          Gatotkaca
+        </button>
+        <button data-tokoh="bima" type="button" class="tokoh-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-200 hover:bg-amber-500/20 transition-all">
+          Bima
+        </button>
+      </div>
+
+      <!-- Suara Dalang (TTS id-ID) Toggle -->
+      <button id="btnToggleVoice" type="button" class="nusantara-panel rounded-xl px-3 py-1.5 text-xs font-semibold text-amber-200 hover:border-amber-400 flex items-center gap-1.5 transition-all" title="Aktifkan/Matikan Suara Dalang (Indonesia)">
+        <span id="voiceIcon">🔇</span>
+        <span class="hidden sm:inline">Suara Dalang</span>
+      </button>
+
+      <!-- Gamelan Synthesized Audio Toggle -->
+      <button id="btnToggleGamelan" type="button" class="nusantara-panel rounded-xl px-3 py-1.5 text-xs font-semibold text-amber-200 hover:border-amber-400 flex items-center gap-1.5 transition-all" title="Aktifkan/Matikan Efek Gamelan">
+        <span id="gamelanIcon">🎵</span>
+        <span class="hidden sm:inline">Gamelan: ON</span>
+      </button>
+
+      <!-- Calibration & Guide Drawer Toggle -->
+      <button id="btnToggleSettings" type="button" class="nusantara-panel rounded-xl px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition-all">
+        ⚙️ Kalibrasi
+      </button>
+    </div>
+  </header>
+
+  <!-- CALIBRATION & QUICK GUIDE POPOVER DRAWER -->
+  <aside id="calibrationDrawer" class="hidden fixed top-16 right-3 sm:right-5 z-30 w-80 max-w-[calc(100vw-1.5rem)] nusantara-panel rounded-2xl p-4 space-y-3.5 text-xs">
+    <div class="flex items-center justify-between border-b border-amber-400/20 pb-2">
+      <h2 class="font-bold text-amber-300 uppercase tracking-wider">Kalibrasi &amp; Panduan 10 Jari</h2>
+      <button id="btnCloseSettings" type="button" class="text-amber-200/70 hover:text-amber-300 text-sm font-bold px-1.5">✕</button>
+    </div>
+
+    <!-- Mirror & Sensitivity Controls -->
+    <div class="space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-amber-100">Mode Cermin Kamera (Mirror)</span>
+        <button id="btnToggleMirror" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500 text-jati-950 font-bold text-[11px]">
+          Mirror: ON
+        </button>
+      </div>
+
+      <div class="space-y-1">
+        <div class="flex justify-between text-amber-100">
+          <span>Sensitivitas Gerak Sendi</span>
+          <span id="sensitivityValLabel" class="font-mono text-amber-300">1.0x</span>
+        </div>
+        <input id="sensitivitySlider" type="range" min="0.6" max="1.6" step="0.1" value="1.0" class="w-full nusantara-range" />
+      </div>
+
+      <div class="flex items-center justify-between pt-1">
+        <button id="btnRecalibrateNeutral" type="button" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 font-semibold transition-all">
+          ↺ Reset Posisi Tengah Wayang
+        </button>
+      </div>
+    </div>
+
+    <!-- Quick 10-Finger Legend -->
+    <div class="border-t border-amber-400/20 pt-2.5 space-y-1.5 text-[11px] text-amber-100/85">
+      <p class="font-bold text-amber-300">Pemetaan 10 Jari &amp; Telapak:</p>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="bg-jati-950/60 p-2 rounded-xl border border-amber-400/15">
+          <p class="font-semibold text-amber-400 mb-1">✋ Tangan Kiri</p>
+          <ul class="space-y-0.5 text-[10px]">
+            <li>• Ibu Jari: Kepala</li>
+            <li>• Telunjuk: Bahu Kiri</li>
+            <li>• Tengah: Siku Kiri</li>
+            <li>• Manis: Kipas/Sembah</li>
+            <li>• Kelingking: Badan</li>
+            <li>• Telapak: Geser &amp; Lompat</li>
+          </ul>
+        </div>
+        <div class="bg-jati-950/60 p-2 rounded-xl border border-amber-400/15">
+          <p class="font-semibold text-amber-400 mb-1">🤚 Tangan Kanan</p>
+          <ul class="space-y-0.5 text-[10px]">
+            <li>• Ibu Jari: Mulut Bicara</li>
+            <li>• Telunjuk: Bahu Kanan</li>
+            <li>• Tengah: Siku Kanan</li>
+            <li>• Manis: Arah Keris/Panah</li>
+            <li>• Kelingking: Api &amp; Petir!</li>
+            <li>• Telapak: Tinggi Sasaran</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- PICTURE-IN-PICTURE (PiP) WEBCAM + 10-FINGER SKELETON OVERLAY -->
+  <section id="pipWebcamBox" class="fixed bottom-28 sm:bottom-24 right-3 sm:right-5 z-20 w-56 sm:w-72 nusantara-panel rounded-2xl overflow-hidden transition-all">
+    <div class="px-3 py-1.5 bg-jati-950/80 border-b border-amber-400/20 flex items-center justify-between text-[11px]">
+      <span class="font-semibold text-amber-300 flex items-center gap-1.5">
+        <span id="pipLiveDot" class="w-2 h-2 rounded-full bg-rose-500"></span>
+        Kamera &amp; Kerangka 10 Jari
+      </span>
+      <span id="handsDetectedCount" class="font-mono text-[10px] text-amber-200/80">0/2 Tangan</span>
+    </div>
+
+    <div class="relative w-full aspect-[4/3] bg-jati-950">
+      <video id="webcamVideo" class="hidden" playsinline muted></video>
+      <canvas id="skeletonCanvas" class="w-full h-full object-cover block"></canvas>
+
+      <!-- Overlay when camera is not yet active -->
+      <div id="pipInactiveOverlay" class="absolute inset-0 flex flex-col items-center justify-center p-3 text-center bg-jati-950/85">
+        <span class="text-2xl mb-1">📷</span>
+        <p class="text-[11px] text-amber-100/90 font-medium">Kamera belum aktif</p>
+        <button id="btnPipStartCam" type="button" class="mt-2 px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-jati-950 font-bold text-[11px] transition-colors">
+          Nyalakan Kamera
+        </button>
+      </div>
+    </div>
+
+    <!-- Mini 10-Finger Visual Indicator Bar inside PiP -->
+    <div class="px-2.5 py-2 bg-jati-950/90 border-t border-amber-400/20">
+      <div class="flex items-center justify-between text-[9px] text-amber-300/80 mb-1">
+        <span>KIRI (5 Jari)</span>
+        <span>KANAN (5 Jari)</span>
+      </div>
+      <div id="tenFingerPills" class="grid grid-cols-10 gap-1">
+        <!-- 10 finger light indicators injected via JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM HUD: AI DALANG NARRATION & GESTURE STATUS -->
+  <footer class="fixed bottom-3 inset-x-3 sm:inset-x-5 z-20 pointer-events-none flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-2.5">
+    <div class="nusantara-panel rounded-2xl px-4 py-3 max-w-2xl pointer-events-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded-md bg-amber-500 text-jati-950 font-extrabold text-[10px] tracking-wider uppercase">
+            AI Dalang
+          </span>
+          <span id="detectedGestureBadge" class="text-xs font-bold text-amber-300">
+            Gestur: Menunggu Tangan di Kamera
+          </span>
+        </div>
+        <button id="btnSpeakNow" type="button" class="text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline">
+          🔊 Bacakan Suluk
+        </button>
+      </div>
+      <p id="dalangNarrationLine" class="text-xs sm:text-sm italic text-amber-50 leading-snug">
+        "Nyalakan kamera laptop Anda, angkat kedua tangan ke depan layar, dan kendalikan gerak wayang dengan ke-10 jari Anda..."
+      </p>
+    </div>
+  </footer>
+
+  <!-- INITIAL HERO OVERLAY: PROMINENT LAPTOP CAMERA ACTIVATION & FRIENDLY ERROR HANDLING -->
+  <div id="cameraStartModal" class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-jati-950/80 backdrop-blur-md">
+    <div class="nusantara-panel rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center space-y-5 border-2 border-amber-400/40">
+      <!-- Emblem -->
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-700 text-jati-950 flex items-center justify-center shadow-xl shadow-amber-500/25">
+        <svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2L14.8 7.5L20 5.5L17.5 12L21 15L12 22L3 15L6.5 12L4 5.5L9.2 7.5L12 2Z" />
+        </svg>
+      </div>
+
+      <div class="space-y-2">
+        <h2 class="font-wayang text-xl sm:text-2xl font-bold text-amber-300">
+          AI Wayang 10 Jari
+        </h2>
+        <p class="text-xs sm:text-sm text-amber-100/90 leading-relaxed">
+          Kendalikan tokoh Wayang Kulit secara <strong>real-time</strong> menggunakan <strong>kedua tangan dan ke-10 jari Anda</strong> langsung melalui kamera laptop.
+        </p>
+      </div>
+
+      <!-- Quick Highlights -->
+      <div class="grid grid-cols-2 gap-2.5 text-left text-xs bg-jati-950/70 p-3.5 rounded-2xl border border-amber-400/20">
+        <div>
+          <span class="font-bold text-amber-300 block">✋ 5 Jari Kiri</span>
+          <span class="text-[11px] text-amber-100/80">Kepala, Bahu, Siku, Sembah, Badan &amp; Posisi Kelir</span>
+        </div>
+        <div>
+          <span class="font-bold text-amber-300 block">🤚 5 Jari Kanan</span>
+          <span class="text-[11px] text-amber-100/80">Mulut Bicara, Lengan Kanan, Keris/Panah &amp; Aji Api</span>
+        </div>
+      </div>
+
+      <!-- Friendly Error Box (Hidden by default, shown if getUserMedia fails) -->
+      <div id="cameraErrorBox" class="hidden text-left rounded-2xl bg-rose-950/90 border border-rose-400/50 p-3.5 text-xs text-rose-100 space-y-1.5">
+        <p class="font-bold text-rose-300 flex items-center gap-1.5">
+          <span>⚠️</span> <span id="cameraErrorTitle">Kamera Laptop Tidak Dapat Diakses</span>
+        </p>
+        <p id="cameraErrorDetail" class="text-[11px] leading-relaxed text-rose-100/90">
+          Pastikan izin kamera diberikan pada browser Anda dan kamera tidak sedang digunakan oleh aplikasi lain (seperti Zoom/Meet).
+        </p>
+      </div>
+
+      <!-- Primary CTA Button -->
+      <div class="space-y-2.5 pt-1">
+        <button
+          id="btnHeroStartCamera"
+          type="button"
+          class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-jati-950 font-extrabold text-sm sm:text-base shadow-lg shadow-amber-500/30 btn-pulse-gold transition-all flex items-center justify-center gap-2.5"
+        >
+          <span>🎥</span>
+          <span id="btnHeroStartText">Aktifkan Kamera Laptop &amp; Mulai</span>
+        </button>
+
+        <button
+          id="btnDismissModalPreview"
+          type="button"
+          class="text-xs text-amber-300/75 hover:text-amber-200 underline"
+        >
+          Lihat Panggung Kelir Terlebih Dahulu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * AI WAYANG 10 JARI — KONTROL KAMERA LAPTOP
+     * Real-time 2-hand (10-finger) MediaPipe Hands tracking mapped to an articulated
+     * Javanese Wayang Kulit puppet stage with blencong lighting, particles, Web Audio gamelan,
+     * and Web Speech API (id-ID) Dalang AI narration.
+     */
+
+    // =========================================================================
+    // 1. GLOBAL STATE & 10-FINGER MAPPING DEFINITIONS
+    // =========================================================================
+    const FINGER_LIST = [
+      { id: 'L_THUMB',  hand: 'L', label: 'Ibu Jari Ki',   role: 'Kepala' },
+      { id: 'L_INDEX',  hand: 'L', label: 'Telunjuk Ki',   role: 'Bahu Ki' },
+      { id: 'L_MIDDLE', hand: 'L', label: 'Tengah Ki',     role: 'Siku Ki' },
+      { id: 'L_RING',   hand: 'L', label: 'Manis Ki',      role: 'Sembah/Kipas' },
+      { id: 'L_PINKY',  hand: 'L', label: 'Kelingking Ki', role: 'Badan' },
+      { id: 'R_THUMB',  hand: 'R', label: 'Ibu Jari Ka',   role: 'Mulut' },
+      { id: 'R_INDEX',  hand: 'R', label: 'Telunjuk Ka',   role: 'Bahu Ka' },
+      { id: 'R_MIDDLE', hand: 'R', label: 'Tengah Ka',     role: 'Siku Ka' },
+      { id: 'R_RING',   hand: 'R', label: 'Manis Ka',      role: 'Keris/Panah' },
+      { id: 'R_PINKY',  hand: 'R', label: 'Kelingking Ka', role: 'Api/Petir' },
+    ];
+
+    // Normalized finger values: 1.0 = terbuka/lurus, 0.0 = menekuk/mengepal
+    const targetFingers = {};
+    const smoothFingers = {};
+    FINGER_LIST.forEach((f) => {
+      targetFingers[f.id] = 0.8;
+      smoothFingers[f.id] = 0.8;
+    });
+
+    // Palm normalized coordinates (0..1)
+    const targetPalms = {
+      L: { x: 0.35, y: 0.55, active: false },
+      R: { x: 0.65, y: 0.55, active: false },
+    };
+    const smoothPalms = {
+      L: { x: 0.35, y: 0.55 },
+      R: { x: 0.65, y: 0.55 },
+    };
+
+    // App configuration & character presets
+    const appState = {
+      cameraRunning: false,
+      mirrorMode: true,
+      sensitivity: 1.0,
+      tokoh: 'arjuna', // 'arjuna' | 'gatotkaca' | 'bima'
+      voiceEnabled: false,
+      gamelanEnabled: true,
+      detectedHandsCount: 0,
+      currentGestureKey: 'idle',
+      lastGestureSpokenAt: 0,
+      blencongFlicker: 1.0,
+    };
+
+    const TOKOH_THEMES = {
+      arjuna: {
+        name: 'Raden Arjuna',
+        skin: '#1D110A',
+        gold: '#FBBF24',
+        goldDark: '#B45309',
+        clothPrimary: '#1E293B',
+        clothAccent: '#F59E0B',
+        weapon: 'panah', // Panah Pasopati
+        scaleX: 0.96,
+        scaleY: 1.0,
+        crownType: 'supit_urang',
+      },
+      gatotkaca: {
+        name: 'Raden Gatotkaca',
+        skin: '#23130B',
+        gold: '#F59E0B',
+        goldDark: '#92400E',
+        clothPrimary: '#7F1D1D',
+        clothAccent: '#FDE68A',
+        weapon: 'keris', // Keris & Bintang Mustika
+        scaleX: 1.12,
+        scaleY: 1.04,
+        crownType: 'gelung_gagah',
+      },
+      bima: {
+        name: 'Werkudara (Bima)',
+        skin: '#180E08',
+        gold: '#EAB308',
+        goldDark: '#854D0E',
+        clothPrimary: '#111827',
+        clothAccent: '#FBBF24',
+        weapon: 'kuku_pancanaka', // Kuku Pancanaka & Keris
+        scaleX: 1.24,
+        scaleY: 1.08,
+        crownType: 'gelung_minangkara',
+      }
+    };
+
+    // Particle system for Fire Blencong, Lightning, and Gold Magic (Kelingking Kanan & Gestur Sakti)
+    const particles = [];
+    const lightningBolts = [];
+
+    // =========================================================================
+    // 2. SYNTHESIZED GAMELAN (WEB AUDIO API) & DALANG TTS (WEB SPEECH API)
+    // =========================================================================
+    let audioCtx = null;
+    let lastGamelanNoteTime = 0;
+    // Slendro pentatonic frequencies (C4, D4, E4, G4, A4, C5, D5)
+    const SLENDRO_FREQS = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33];
+
+    function playGamelanNote(noteIndex = 0, gainLevel = 0.08) {
+      if (!appState.gamelanEnabled) return;
+      const now = performance.now();
+      if (now - lastGamelanNoteTime < 210) return;
+      lastGamelanNoteTime = now;
+
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (!audioCtx) return;
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const freq = SLENDRO_FREQS[Math.abs(noteIndex) % SLENDRO_FREQS.length];
+        const t = audioCtx.currentTime;
+
+        // Metallic bonang/saron harmonic synthesis
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(freq, t);
+
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(freq * 2.01, t); // slight metallic shimmer
+
+        gain.gain.setValueAtTime(0.001, t);
+        gain.gain.exponentialRampToValueAtTime(gainLevel, t + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        osc1.start(t);
+        osc2.start(t);
+        osc1.stop(t + 1.2);
+        osc2.stop(t + 1.2);
+      } catch (err) {
+        // Ignore audio autoplay block until user interacts
+      }
+    }
+
+    function speakDalangIndonesian(text) {
+      if (!appState.voiceEnabled || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'id-ID';
+        utter.rate = 0.94;
+        utter.pitch = 0.85; // Deep authoritative Dalang tone
+        const voices = window.speechSynthesis.getVoices();
+        const idVoice = voices.find((v) => v.lang && v.lang.toLowerCase().includes('id'));
+        if (idVoice) utter.voice = idVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (err) {
+        // Ignore speech synthesis errors
+      }
+    }
+
+    // =========================================================================
+    // 3. UI INITIALIZATION & 10-FINGER INDICATOR PILLS
+    // =========================================================================
+    function buildTenFingerPills() {
+      const container = document.getElementById('tenFingerPills');
+      if (!container) return;
+      container.innerHTML = '';
+
+      FINGER_LIST.forEach((f) => {
+        const el = document.createElement('div');
+        el.id = `pill_${f.id}`;
+        el.title = `${f.label}: ${f.role}`;
+        el.className = 'h-5 rounded-md bg-amber-500/20 border border-amber-400/30 flex flex-col items-center justify-end overflow-hidden p-0.5 transition-all';
+        el.innerHTML = `<div id="pillFill_${f.id}" class="w-full bg-amber-400 rounded-sm transition-all duration-75" style="height: 80%"></div>`;
+        container.appendChild(el);
+      });
+    }
+
+    function updateTenFingerPillsUI() {
+      FINGER_LIST.forEach((f) => {
+        const val = smoothFingers[f.id];
+        const fill = document.getElementById(`pillFill_${f.id}`);
+        const box = document.getElementById(`pill_${f.id}`);
+        if (fill) fill.style.height = `${Math.round(val * 100)}%`;
+        if (box) {
+          // Highlight when finger is actively bent (< 0.45) or strongly extended (> 0.85)
+          if (val < 0.42) {
+            box.classList.add('border-rose-400', 'bg-rose-500/30');
+            box.classList.remove('border-amber-400/30');
+          } else {
+            box.classList.remove('border-rose-400', 'bg-rose-500/30');
+            box.classList.add('border-amber-400/30');
+          }
+        }
+      });
+    }
+
+    function setCameraStatus(state, message) {
+      const dot = document.getElementById('camStatusDot');
+      const text = document.getElementById('camStatusText');
+      const pipDot = document.getElementById('pipLiveDot');
+      if (text) text.textContent = message;
+
+      if (dot && pipDot) {
+        if (state === 'active') {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          pipDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        } else if (state === 'loading') {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+          pipDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
+        } else if (state === 'error') {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          pipDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          pipDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. GESTURE RECOGNITION & AI DALANG NARRATION ENGINE
+    // =========================================================================
+    const GESTURE_LIBRARY = {
+      aji_sakti: {
+        title: 'Keluarkan Aji-Aji & Api Blencong',
+        suluk: 'Hong wilaheng sekaring bawana! Kelingking kanan ditekuk, geni sakti murub madhangi jagad kelir!',
+        note: 6
+      },
+      sembah_bakti: {
+        title: 'Sembah Bakti & Hormat Dalang',
+        suluk: 'Sembah sungkem konjuk ing ngarsa, asta kalih manunggal tanda bekti lan trapsila luhur.',
+        note: 4
+      },
+      melepas_panah: {
+        title: 'Melepas Panah / Pusaka Utama',
+        suluk: 'Menthang langkap pusaka pinilih, mlesat pindha kilat nyirnakake angkara murka!',
+        note: 5
+      },
+      siaga_perang: {
+        title: 'Siaga Perang & Pasang Kuda-Kuda',
+        suluk: 'Sigrak tandang sang satriya, bahu lan siku siyaga ngadhepi pacoban ing madyaning palagan.',
+        note: 2
+      },
+      berbicara: {
+        title: 'Sabda & Dialog Ksatria',
+        suluk: 'Mirengaken sabda pangandikan sang tokoh, saben tembung kebak kawicaksanan lan bebener.',
+        note: 3
+      },
+      hormat_dalang: {
+        title: 'Hormat Dalang & Sapa Penonton',
+        suluk: 'Sugeng rawuh ing pagelaran wayang digital, mugi rahayu sagung dumadi!',
+        note: 1
+      }
+    };
+
+    function evaluateTenFingerGesture() {
+      const badge = document.getElementById('detectedGestureBadge');
+      const line = document.getElementById('dalangNarrationLine');
+      if (!badge || !line) return;
+
+      if (appState.detectedHandsCount === 0) {
+        badge.textContent = 'Gestur: Menunggu Tangan di Kamera';
+        return;
+      }
+
+      const f = smoothFingers;
+      let detectedKey = 'hormat_dalang';
+
+      // 1. Kelingking Kanan ditekuk (< 0.42) -> Keluarkan Aji-Aji / Api & Petir
+      if (f.R_PINKY < 0.42) {
+        detectedKey = 'aji_sakti';
+      }
+      // 2. Kedua tangan merapat di tengah & jari manis menekuk/mengatup -> Sembah Bakti
+      else if (
+        Math.abs(smoothPalms.L.x - smoothPalms.R.x) < 0.24 &&
+        f.L_RING < 0.55 &&
+        f.R_RING < 0.55
+      ) {
+        detectedKey = 'sembah_bakti';
+      }
+      // 3. Tangan kanan terangkat tinggi & jari manis kanan mengarahkan senjata -> Melepas Panah / Tusuk
+      else if (f.R_INDEX > 0.75 && f.R_RING < 0.55) {
+        detectedKey = 'melepas_panah';
+      }
+      // 4. Ibu jari kanan bergerak membuka mulut -> Berbicara
+      else if (f.R_THUMB < 0.45) {
+        detectedKey = 'berbicara';
+      }
+      // 5. Kedua bahu terbuka lebar -> Siaga Perang
+      else if (f.L_INDEX > 0.72 && f.R_INDEX > 0.72) {
+        detectedKey = 'siaga_perang';
+      }
+
+      if (detectedKey !== appState.currentGestureKey) {
+        appState.currentGestureKey = detectedKey;
+        const info = GESTURE_LIBRARY[detectedKey];
+        badge.textContent = `Gestur: ${info.title}`;
+        line.textContent = `"${info.suluk}"`;
+        playGamelanNote(info.note, 0.085);
+
+        const now = performance.now();
+        if (now - appState.lastGestureSpokenAt > 4200) {
+          appState.lastGestureSpokenAt = now;
+          speakDalangIndonesian(info.suluk);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. MEDIAPIPE HANDS 10-FINGER EXTRACTION & SKELETON PIP RENDERER
+    // =========================================================================
+    let mpHands = null;
+    let mpCamera = null;
+
+    function extractFiveFingerExtensions(landmarks) {
+      // Landmarks: 0=Wrist, 4=ThumbTip, 3=ThumbIP, 8=IndexTip, 6=IndexPIP, 12=MidTip, 10=MidPIP, 16=RingTip, 14=RingPIP, 20=PinkyTip, 18=PinkyPIP
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const wrist = landmarks[0];
+      const indexMcp = landmarks[5];
+      const pinkyMcp = landmarks[17];
+      const palmScale = Math.hypot(indexMcp.x - wrist.x, indexMcp.y - wrist.y) || 0.14;
+
+      // Thumb extension: distance between thumb tip (4) and pinky MCP (17) normalized by palmScale
+      const thumbTip = landmarks[4];
+      const thumbSpan = Math.hypot(thumbTip.x - pinkyMcp.x, thumbTip.y - pinkyMcp.y);
+      const thumbVal = clamp01((thumbSpan / palmScale - 0.55) / 0.95);
+
+      // Four fingers: distance from tip to wrist compared to PIP to wrist
+      const calcFinger = (tipIdx, pipIdx) => {
+        const tip = landmarks[tipIdx];
+        const pip = landmarks[pipIdx];
+        const dTip = Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
+        const dPip = Math.hypot(pip.x - wrist.x, pip.y - wrist.y);
+        return clamp01((dTip - dPip * 0.82) / (palmScale * 0.95));
+      };
+
+      return {
+        thumb: thumbVal,
+        index: calcFinger(8, 6),
+        middle: calcFinger(12, 10),
+        ring: calcFinger(16, 14),
+        pinky: calcFinger(20, 18),
+      };
+    }
+
+    function drawPiPSkeleton(ctx, canvas, results) {
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.save();
+      ctx.clearRect(0, 0, w, h);
+
+      // Apply horizontal mirror if Mirror Mode is ON
+      if (appState.mirrorMode) {
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+      }
+
+      if (results.image) {
+        ctx.drawImage(results.image, 0, 0, w, h);
+      }
+
+      const connections = [
+        [0,1],[1,2],[2,3],[3,4],
+        [0,5],[5,6],[6,7],[7,8],
+        [5,9],[9,10],[10,11],[11,12],
+        [9,13],[13,14],[14,15],[15,16],
+        [13,17],[17,18],[18,19],[19,20],[0,17]
+      ];
+
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        results.multiHandLandmarks.forEach((lm, idx) => {
+          // Gold bone lines
+          ctx.strokeStyle = '#FBBF24';
+          ctx.lineWidth = 2.2;
+          connections.forEach(([a, b]) => {
+            ctx.beginPath();
+            ctx.moveTo(lm[a].x * w, lm[a].y * h);
+            ctx.lineTo(lm[b].x * w, lm[b].y * h);
+            ctx.stroke();
+          });
+
+          // 21 landmark joints (Red for 5 fingertips, Gold for knuckles)
+          lm.forEach((pt, pIdx) => {
+            const isTip = [4, 8, 12, 16, 20].includes(pIdx);
+            ctx.fillStyle = isTip ? '#EF4444' : '#FDE68A';
+            ctx.beginPath();
+            ctx.arc(pt.x * w, pt.y * h, isTip ? 4.5 : 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        });
+      }
+      ctx.restore();
+
+      // Draw readable non-mirrored hand labels ("Tangan Kiri" / "Tangan Kanan") & status
+      if (results.multiHandLandmarks && results.multiHandedness) {
+        results.multiHandLandmarks.forEach((lm, idx) => {
+          const rawLabel = results.multiHandedness[idx]?.label || 'Right';
+          // In front-facing webcam, MediaPipe 'Right' corresponds to user's Left hand
+          const isUserLeft = rawLabel === 'Right';
+          const labelText = isUserLeft ? 'Tangan Kiri (5 Jari)' : 'Tangan Kanan (5 Jari)';
+
+          const wristX = appState.mirrorMode ? (1 - lm[0].x) * w : lm[0].x * w;
+          const wristY = Math.min(h - 10, Math.max(20, lm[0].y * h + 16));
+
+          ctx.fillStyle = 'rgba(22, 13, 7, 0.82)';
+          ctx.fillRect(Math.max(4, wristX - 52), wristY - 12, 104, 17);
+          ctx.fillStyle = isUserLeft ? '#FDE68A' : '#FCA5A5';
+          ctx.font = 'bold 10px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(labelText, Math.max(56, Math.min(w - 56, wristX)), wristY);
+        });
+      }
+    }
+
+    async function startLaptopCamera() {
+      const modal = document.getElementById('cameraStartModal');
+      const errorBox = document.getElementById('cameraErrorBox');
+      const errorTitle = document.getElementById('cameraErrorTitle');
+      const errorDetail = document.getElementById('cameraErrorDetail');
+      const heroBtn = document.getElementById('btnHeroStartCamera');
+      const heroBtnText = document.getElementById('btnHeroStartText');
+      const pipOverlay = document.getElementById('pipInactiveOverlay');
+      const videoEl = document.getElementById('webcamVideo');
+      const skelCanvas = document.getElementById('skeletonCanvas');
+
+      errorBox.classList.add('hidden');
+      setCameraStatus('loading', 'Meminta Izin Kamera Laptop...');
+      if (heroBtn) heroBtn.disabled = true;
+      if (heroBtnText) heroBtnText.textContent = 'Menghubungkan Kamera & AI...';
+
+      // 1. Check browser mediaDevices support
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraStatus('error', 'Browser Tidak Mendukung Kamera');
+        errorTitle.textContent = 'Browser Tidak Mendukung Akses Kamera';
+        errorDetail.textContent = 'Gunakan Google Chrome, Microsoft Edge, atau Firefox versi terbaru di laptop Anda.';
+        errorBox.classList.remove('hidden');
+        if (heroBtn) heroBtn.disabled = false;
+        if (heroBtnText) heroBtnText.textContent = 'Coba Lagi';
+        return;
+      }
+
+      // 2. Verify MediaPipe Hands loaded
+      if (typeof window.Hands === 'undefined' || typeof window.Camera === 'undefined') {
+        setCameraStatus('error', 'Gagal Memuat Model AI Tangan');
+        errorTitle.textContent = 'Pustaka MediaPipe Hands Belum Termuat';
+        errorDetail.textContent = 'Periksa koneksi internet laptop Anda lalu klik tombol Coba Lagi.';
+        errorBox.classList.remove('hidden');
+        if (heroBtn) heroBtn.disabled = false;
+        if (heroBtnText) heroBtnText.textContent = 'Coba Lagi';
+        return;
+      }
+
+      try {
+        // Explicit getUserMedia check first for crisp, friendly error messages
+        const testStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+          audio: false
+        });
+        testStream.getTracks().forEach((track) => track.stop());
+
+        setCameraStatus('loading', 'Memuat Model AI 10 Jari...');
+        skelCanvas.width = 320;
+        skelCanvas.height = 240;
+        const skelCtx = skelCanvas.getContext('2d');
+
+        if (!mpHands) {
+          mpHands = new window.Hands({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
+          });
+
+          mpHands.setOptions({
+            maxNumHands: 2,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.6,
+            minTrackingConfidence: 0.55
+          });
+
+          mpHands.onResults((results) => {
+            drawPiPSkeleton(skelCtx, skelCanvas, results);
+
+            const landmarksList = results.multiHandLandmarks || [];
+            const handednessList = results.multiHandedness || [];
+            appState.detectedHandsCount = landmarksList.length;
+
+            const countBadge = document.getElementById('handsDetectedCount');
+            if (countBadge) countBadge.textContent = `${landmarksList.length}/2 Tangan`;
+
+            if (landmarksList.length > 0) {
+              setCameraStatus('active', `Kamera Aktif — ${landmarksList.length} Tangan (${landmarksList.length * 5} Jari) Terdeteksi`);
+            } else {
+              setCameraStatus('active', 'Kamera Aktif — Angkat Kedua Tangan Anda');
+            }
+
+            targetPalms.L.active = false;
+            targetPalms.R.active = false;
+
+            landmarksList.forEach((lm, idx) => {
+              const rawLabel = handednessList[idx]?.label || 'Right';
+              const isUserLeft = rawLabel === 'Right';
+              const ext = extractFiveFingerExtensions(lm);
+
+              // Palm center (landmark 9 = middle finger MCP)
+              const palmX = appState.mirrorMode ? (1 - lm[9].x) : lm[9].x;
+              const palmY = lm[9].y;
+
+              if (isUserLeft) {
+                targetFingers.L_THUMB = ext.thumb;
+                targetFingers.L_INDEX = ext.index;
+                targetFingers.L_MIDDLE = ext.middle;
+                targetFingers.L_RING = ext.ring;
+                targetFingers.L_PINKY = ext.pinky;
+                targetPalms.L = { x: palmX, y: palmY, active: true };
+              } else {
+                targetFingers.R_THUMB = ext.thumb;
+                targetFingers.R_INDEX = ext.index;
+                targetFingers.R_MIDDLE = ext.middle;
+                targetFingers.R_RING = ext.ring;
+                targetFingers.R_PINKY = ext.pinky;
+                targetPalms.R = { x: palmX, y: palmY, active: true };
+              }
+            });
+
+            evaluateTenFingerGesture();
+          });
+        }
+
+        if (!mpCamera) {
+          mpCamera = new window.Camera(videoEl, {
+            onFrame: async () => {
+              if (appState.cameraRunning && mpHands) {
+                try {
+                  await mpHands.send({ image: videoEl });
+                } catch (e) {
+                  // Ignore single dropped frame
+                }
+              }
+            },
+            width: 640,
+            height: 480
+          });
+        }
+
+        await mpCamera.start();
+        appState.cameraRunning = true;
+
+        if (modal) modal.classList.add('hidden');
+        if (pipOverlay) pipOverlay.classList.add('hidden');
+        setCameraStatus('active', 'Kamera Aktif — Angkat Kedua Tangan Anda');
+        playGamelanNote(4, 0.09);
+      } catch (err) {
+        appState.cameraRunning = false;
+        setCameraStatus('error', 'Izin Kamera Ditolak / Kamera Sibuk');
+
+        let title = 'Kamera Laptop Tidak Dapat Diakses';
+        let detail = 'Pastikan Anda menekan tombol "Izinkan (Allow)" pada pop-up kamera browser.';
+
+        if (err && err.name === 'NotAllowedError') {
+          title = 'Izin Kamera Diblokir oleh Browser';
+          detail = 'Klik ikon gembok/kamera di bilah alamat (URL bar) browser Anda, pilih "Izinkan Kamera", lalu klik Coba Lagi.';
+        } else if (err && err.name === 'NotFoundError') {
+          title = 'Perangkat Kamera / Webcam Tidak Ditemukan';
+          detail = 'Pastikan webcam laptop aktif atau sambungkan kamera eksternal USB, lalu klik Coba Lagi.';
+        } else if (err && err.name === 'NotReadableError') {
+          title = 'Kamera Sedang Dipakai Aplikasi Lain';
+          detail = 'Tutup aplikasi lain yang menggunakan kamera (Zoom, Google Meet, OBS, atau tab lain), lalu klik Coba Lagi.';
+        }
+
+        errorTitle.textContent = title;
+        errorDetail.textContent = detail;
+        errorBox.classList.remove('hidden');
+        if (modal) modal.classList.remove('hidden');
+        if (heroBtn) heroBtn.disabled = false;
+        if (heroBtnText) heroBtnText.textContent = 'Coba Aktifkan Kamera Lagi';
+      }
+    }
+
+    // =========================================================================
+    // 6. FULL-SCREEN HTML5 CANVAS KELIR STAGE & ARTICULATED WAYANG RENDERER
+    // =========================================================================
+    const kelirCanvas = document.getElementById('kelirCanvas');
+    const kCtx = kelirCanvas.getContext('2d');
+
+    function resizeKelirCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      kelirCanvas.width = Math.floor(window.innerWidth * dpr);
+      kelirCanvas.height = Math.floor(window.innerHeight * dpr);
+      kCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // Spawn golden fire / lightning particles when R_PINKY is bent or Sembah is active
+    function spawnMagicEffects(originX, originY, isFireActive, isSembahActive) {
+      if (isFireActive) {
+        for (let i = 0; i < 4; i++) {
+          particles.push({
+            x: originX + (Math.random() - 0.5) * 26,
+            y: originY + (Math.random() - 0.5) * 26,
+            vx: (Math.random() - 0.3) * 4.5,
+            vy: -1.5 - Math.random() * 4.2,
+            size: 3 + Math.random() * 6,
+            life: 1.0,
+            decay: 0.025 + Math.random() * 0.02,
+            color: Math.random() > 0.35 ? '#F59E0B' : '#EF4444'
+          });
+        }
+        // Occasional jagged lightning bolt
+        if (Math.random() < 0.22) {
+          const pts = [{ x: originX, y: originY }];
+          let cx = originX;
+          let cy = originY;
+          for (let s = 0; s < 5; s++) {
+            cx += 28 + Math.random() * 24;
+            cy += (Math.random() - 0.5) * 42;
+            pts.push({ x: cx, y: cy });
+          }
+          lightningBolts.push({ pts, life: 1.0 });
+        }
+      } else if (isSembahActive && Math.random() < 0.55) {
+        particles.push({
+          x: originX + (Math.random() - 0.5) * 60,
+          y: originY + (Math.random() - 0.5) * 40,
+          vx: (Math.random() - 0.5) * 1.4,
+          vy: -0.8 - Math.random() * 2.0,
+          size: 2.5 + Math.random() * 4,
+          life: 1.0,
+          decay: 0.018,
+          color: '#FDE68A'
+        });
+      }
+    }
+
+    function updateAndDrawParticles(ctx) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (let i = lightningBolts.length - 1; i >= 0; i--) {
+        const b = lightningBolts[i];
+        b.life -= 0.09;
+        if (b.life <= 0) {
+          lightningBolts.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = b.life;
+        ctx.strokeStyle = '#FEF08A';
+        ctx.shadowColor = '#F59E0B';
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        b.pts.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function drawGunungan(ctx, x, y, scale, flip = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale * flip, scale);
+
+      // Dark leather silhouette with gold krawangan border
+      ctx.fillStyle = '#24140B';
+      ctx.strokeStyle = '#D97706';
+      ctx.lineWidth = 2.5;
+
+      ctx.beginPath();
+      ctx.moveTo(0, -170);
+      ctx.bezierCurveTo(55, -110, 78, -30, 62, 60);
+      ctx.lineTo(-62, 60);
+      ctx.bezierCurveTo(-78, -30, -55, -110, 0, -170);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner Tree of Life (Kalpataru) filigree lines
+      ctx.strokeStyle = '#FBBF24';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, 50);
+      ctx.lineTo(0, -135);
+      ctx.moveTo(0, -20);
+      ctx.quadraticCurveTo(32, -45, 42, -70);
+      ctx.moveTo(0, -20);
+      ctx.quadraticCurveTo(-32, -45, -42, -70);
+      ctx.moveTo(0, 15);
+      ctx.quadraticCurveTo(38, -5, 48, -25);
+      ctx.moveTo(0, 15);
+      ctx.quadraticCurveTo(-38, -5, -48, -25);
+      ctx.stroke();
+
+      // Trunk / Handle
+      ctx.fillStyle = '#451A03';
+      ctx.fillRect(-5, 60, 10, 42);
+      ctx.restore();
+    }
+
+    function drawWayangPuppet(ctx, stageW, stageH, timeSec) {
+      const theme = TOKOH_THEMES[appState.tokoh] || TOKOH_THEMES.arjuna;
+      const sens = appState.sensitivity;
+      const f = smoothFingers;
+
+      // Left palm controls X position & vertical jump/float on kelir
+      const palmOffsetX = (smoothPalms.L.x - 0.5) * stageW * 0.55 * sens;
+      const palmJumpY = Math.max(0, (0.65 - smoothPalms.L.y)) * stageH * 0.32 * sens;
+
+      const baseX = stageW * 0.5 + palmOffsetX;
+      const debogY = stageH - 72;
+      const puppetScale = Math.min(stageW / 920, stageH / 640) * 1.05;
+      const rootY = debogY - 165 * puppetScale - palmJumpY;
+
+      // 10-Finger Articulation Angles
+      // L_THUMB (0..1): Head tilt left/right
+      const headAngle = (f.L_THUMB - 0.5) * 0.72 * sens;
+      // L_PINKY (0..1): Torso/Waist lean forward/backward
+      const torsoAngle = (0.5 - f.L_PINKY) * 0.52 * sens;
+
+      // Left Arm: L_INDEX = Shoulder, L_MIDDLE = Elbow, L_RING = Wrist/Kipas/Sembah
+      const lShoulderAngle = 0.25 + (1 - f.L_INDEX) * 1.45 * sens;
+      const lElbowAngle = 0.2 + (1 - f.L_MIDDLE) * 1.45 * sens;
+      const lWristAngle = (0.5 - f.L_RING) * 1.3 * sens;
+
+      // Right Arm: R_INDEX = Shoulder, R_MIDDLE = Elbow, R_RING = Wrist/Keris/Panah, R_PALM_Y = Target elevation
+      const palmAimBoost = (0.6 - smoothPalms.R.y) * 0.8;
+      const rShoulderAngle = -0.35 - ((1 - f.R_INDEX) * 1.35 + palmAimBoost) * sens;
+      const rElbowAngle = -0.25 - (1 - f.R_MIDDLE) * 1.4 * sens;
+      const rWristAngle = (f.R_RING - 0.5) * 1.4 * sens;
+
+      // R_THUMB: Jaw/Mouth opening when speaking
+      const mouthOpen = Math.max(0, (0.75 - f.R_THUMB) * 14);
+
+      // R_PINKY: Fire & Lightning power when bent (< 0.42)
+      const isFireActive = f.R_PINKY < 0.42;
+      const isSembahActive = appState.currentGestureKey === 'sembah_bakti';
+
+      ctx.save();
+      ctx.translate(baseX, rootY);
+      ctx.scale(puppetScale * theme.scaleX, puppetScale * theme.scaleY);
+
+      // Drop shadow on kelir screen
+      ctx.shadowColor = 'rgba(28, 14, 5, 0.42)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetX = 10;
+      ctx.shadowOffsetY = 12;
+
+      // ---------------- LEGS & KAIN BATIK PARANG ----------------
+      ctx.save();
+      const legStride = Math.sin(palmOffsetX * 0.025) * 0.14;
+      // Back Leg
+      ctx.save();
+      ctx.translate(-14, 55);
+      ctx.rotate(-0.12 - legStride);
+      ctx.fillStyle = theme.skin;
+      ctx.strokeStyle = theme.gold;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(14, 0);
+      ctx.lineTo(10, 98);
+      ctx.lineTo(24, 108);
+      ctx.lineTo(-10, 108);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Front Leg
+      ctx.save();
+      ctx.translate(16, 55);
+      ctx.rotate(0.14 + legStride);
+      ctx.fillStyle = theme.skin;
+      ctx.strokeStyle = theme.gold;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-12, 0);
+      ctx.lineTo(14, 0);
+      ctx.lineTo(12, 98);
+      ctx.lineTo(28, 108);
+      ctx.lineTo(-10, 108);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+
+      // ---------------- TORSO (CONTROLLED BY L_PINKY) ----------------
+      ctx.save();
+      ctx.rotate(torsoAngle);
+
+      // Dynamic Flowing Sampur (Silk Scarf)
+      const wave = Math.sin(timeSec * 3.5) * 12;
+      ctx.strokeStyle = theme.clothAccent;
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-24, 18);
+      ctx.bezierCurveTo(-55, 45 + wave, -70, 90 - wave, -45, 130 + wave * 0.5);
+      ctx.stroke();
+
+      // Praba (Regal Wing Ornament behind shoulders)
+      ctx.fillStyle = theme.goldDark;
+      ctx.strokeStyle = theme.gold;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-34, -55);
+      ctx.bezierCurveTo(-82, -70, -88, -10, -45, 15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Chest & Batik Dodot Skirt
+      ctx.fillStyle = theme.skin;
+      ctx.strokeStyle = theme.gold;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-40, -64);
+      ctx.lineTo(40, -64);
+      ctx.lineTo(28, -5);
+      ctx.lineTo(46, 65);
+      ctx.lineTo(-46, 65);
+      ctx.lineTo(-28, -5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Batik Parang Diagonal Gold Stripes on Dodot
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = theme.clothPrimary;
+      ctx.fillRect(-50, -5, 100, 75);
+      ctx.strokeStyle = theme.gold;
+      ctx.lineWidth = 2.2;
+      for (let bx = -60; bx <= 60; bx += 16) {
+        ctx.beginPath();
+        ctx.moveTo(bx, -5);
+        ctx.lineTo(bx + 26, 65);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Chest Necklace (Kalung Ulur) & Belt (Sabuk)
+      ctx.strokeStyle = theme.gold;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-26, -62);
+      ctx.quadraticCurveTo(0, -32, 26, -62);
+      ctx.stroke();
+
+      ctx.fillStyle = theme.gold;
+      ctx.fillRect(-32, -10, 64, 10);
+
+      // ---------------- LEFT ARM (L_INDEX, L_MIDDLE, L_RING) ----------------
+      ctx.save();
+      ctx.translate(-38, -48);
+      ctx.rotate(lShoulderAngle);
+
+      // Upper arm
+      ctx.fillStyle = theme.skin;
+      ctx.strokeStyle = theme.gold;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-6, 0, 12, 48, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Elbow joint
+      ctx.translate(0, 46);
+      ctx.rotate(lElbowAngle);
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fillStyle = theme.gold;
+      ctx.fill();
+
+      // Forearm
+      ctx.fillStyle = theme.skin;
+      ctx.beginPath();
+      ctx.roundRect(-5, 0, 10, 46, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Wrist & Kipas / Sembah Hand (L_RING)
+      ctx.translate(0, 46);
+      ctx.rotate(lWristAngle);
+      ctx.fillStyle = theme.skin;
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 6, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Royal Fan (Kipas) when L_RING is bent (< 0.55)
+      if (f.L_RING < 0.6) {
+        ctx.fillStyle = 'rgba(251, 191, 36, 0.85)';
+        ctx.strokeStyle = '#78350F';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 6);
+        ctx.arc(0, 6, 26, -Math.PI * 0.85, -Math.PI * 0.15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // ---------------- HEAD & CROWN (L_THUMB TILT, R_THUMB MOUTH) ----------------
+      ctx.save();
+      ctx.translate(0, -68);
+      ctx.rotate(headAngle);
+
+      // Neck
+      ctx.fillStyle = theme.skin;
+      ctx.strokeStyle = theme.gold;
+      ctx.lineWidth = 2;
+      ctx.fillRect(-10, -14, 20, 18);
+
+      // Upper Face & Sharp Wayang Nose Profile (facing right)
+      ctx.fillStyle = theme.skin;
+      ctx.beginPath();
+      ctx.moveTo(-20, -10);
+      ctx.bezierCurveTo(-22, -32, -10, -44, 4, -44);
+      ctx.bezierCurveTo(16, -44, 22, -30, 20, -18);
+      ctx.lineTo(32, -11); // Sharp nose tip
+      ctx.lineTo(20, -6);
+      ctx.lineTo(-20, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Articulated Jaw / Mouth (Opens with R_THUMB)
+      ctx.save();
+      ctx.translate(2, -6);
+      ctx.rotate(mouthOpen * 0.035);
+      ctx.fillStyle = theme.skin;
+      ctx.beginPath();
+      ctx.moveTo(-18, 0);
+      ctx.lineTo(18, 0);
+      ctx.lineTo(15, 11);
+      ctx.quadraticCurveTo(0, 15, -18, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Wayang Eye
+      ctx.fillStyle = '#FEF3C7';
+      ctx.beginPath();
+      ctx.ellipse(8, -22, 6.5, 3, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#160D07';
+      ctx.beginPath();
+      ctx.arc(10, -22, 2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crown (Mahkota Supit Urang / Gelung)
+      ctx.fillStyle = theme.gold;
+      ctx.strokeStyle = '#451A03';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-22, -26);
+      ctx.bezierCurveTo(-36, -44, -26, -68, -8, -72);
+      ctx.lineTo(0, -88);
+      ctx.lineTo(10, -70);
+      ctx.bezierCurveTo(26, -64, 28, -42, 18, -28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sumping Ear Ornament
+      ctx.beginPath();
+      ctx.moveTo(-18, -16);
+      ctx.lineTo(-32, -26);
+      ctx.lineTo(-26, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // ---------------- RIGHT ARM & PUSAKA (R_INDEX, R_MIDDLE, R_RING, R_PINKY) ----------------
+      ctx.save();
+      ctx.translate(38, -48);
+      ctx.rotate(rShoulderAngle);
+
+      // Upper arm
+      ctx.fillStyle = theme.skin;
+      ctx.strokeStyle = theme.gold;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-6, 0, 12, 48, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Elbow
+      ctx.translate(0, 46);
+      ctx.rotate(rElbowAngle);
+      ctx.beginPath();
+      ctx.arc(0, 0, 6, 0, Math.PI * 2);
+      ctx.fillStyle = theme.gold;
+      ctx.fill();
+
+      // Forearm
+      ctx.fillStyle = theme.skin;
+      ctx.beginPath();
+      ctx.roundRect(-5, 0, 10, 46, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Wrist & Weapon (Keris / Panah Pasopati aimed by R_RING)
+      ctx.translate(0, 46);
+      ctx.rotate(rWristAngle);
+
+      // Draw Weapon (Keris / Arrow)
+      ctx.save();
+      ctx.translate(2, 8);
+      if (theme.weapon === 'panah') {
+        // Golden Bow & Arrow
+        ctx.strokeStyle = '#FDE68A';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(6, 0, 34, -Math.PI * 0.48, Math.PI * 0.48);
+        ctx.stroke();
+        // Arrow shaft
+        ctx.strokeStyle = '#F59E0B';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-12, 0);
+        ctx.lineTo(54, 0);
+        ctx.stroke();
+        // Arrowhead
+        ctx.fillStyle = '#FEF08A';
+        ctx.beginPath();
+        ctx.moveTo(62, 0);
+        ctx.lineTo(50, -5);
+        ctx.lineTo(50, 5);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Wavy Keris Pusaka (Luk 7)
+        ctx.strokeStyle = '#FDE68A';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.bezierCurveTo(14, -6, 24, 6, 38, -4);
+        ctx.bezierCurveTo(48, -10, 56, 4, 68, 0);
+        ctx.stroke();
+        // Keris Hilt
+        ctx.fillStyle = theme.gold;
+        ctx.fillRect(-8, -4, 12, 8);
+      }
+
+      // Compute world coordinates of weapon tip for particle emission
+      const worldTransform = ctx.getTransform();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const tipX = (worldTransform.e + 56 * worldTransform.a) / dpr;
+      const tipY = (worldTransform.f + 56 * worldTransform.b) / dpr;
+      if (isFireActive || isSembahActive) {
+        spawnMagicEffects(tipX, tipY, isFireActive, isSembahActive);
+      }
+      ctx.restore();
+
+      // Right Hand
+      ctx.fillStyle = theme.skin;
+      ctx.strokeStyle = theme.gold;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 6, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore(); // End Right Arm
+      ctx.restore(); // End Torso
+      ctx.restore(); // End Wayang Root
+    }
+
+    function renderStageLoop(now) {
+      const timeSec = now * 0.001;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      // Smoothly interpolate all 10 fingers & palms (lerp)
+      const lerpAlpha = 0.22;
+      FINGER_LIST.forEach((f) => {
+        smoothFingers[f.id] += (targetFingers[f.id] - smoothFingers[f.id]) * lerpAlpha;
+      });
+      smoothPalms.L.x += (targetPalms.L.x - smoothPalms.L.x) * 0.18;
+      smoothPalms.L.y += (targetPalms.L.y - smoothPalms.L.y) * 0.18;
+      smoothPalms.R.x += (targetPalms.R.x - smoothPalms.R.x) * 0.18;
+      smoothPalms.R.y += (targetPalms.R.y - smoothPalms.R.y) * 0.18;
+
+      updateTenFingerPillsUI();
+
+      // 1. Warm Kelir Screen Background + Blencong Lamp Flicker
+      const flicker = 0.96 + Math.sin(timeSec * 9.3) * 0.02 + Math.cos(timeSec * 14.7) * 0.02;
+      const blencongX = w * 0.5;
+      const blencongY = h * 0.24;
+      const maxRadius = Math.max(w, h) * 0.78;
+
+      const bgGrad = kCtx.createRadialGradient(blencongX, blencongY, 20, blencongX, blencongY, maxRadius);
+      bgGrad.addColorStop(0, `rgba(255, 245, 214, ${0.98 * flicker})`);
+      bgGrad.addColorStop(0.38, '#F6E6C4');
+      bgGrad.addColorStop(0.75, '#DFC18D');
+      bgGrad.addColorStop(1, '#8C5E2A');
+
+      kCtx.fillStyle = bgGrad;
+      kCtx.fillRect(0, 0, w, h);
+
+      // Subtle traditional border frame
+      kCtx.strokeStyle = 'rgba(78, 47, 27, 0.28)';
+      kCtx.lineWidth = 3;
+      kCtx.strokeRect(14, 14, w - 28, h - 28);
+
+      // 2. Left & Right Gunungan Ornaments
+      const gunScale = Math.min(w / 1150, h / 720) * 0.95;
+      const debogY = h - 72;
+      drawGunungan(kCtx, Math.max(70, w * 0.11), debogY - 62 * gunScale, gunScale, 1);
+      drawGunungan(kCtx, Math.min(w - 70, w * 0.89), debogY - 62 * gunScale, gunScale, -1);
+
+      // 3. Batang Pisang (Debog) Stage Base
+      const debogGrad = kCtx.createLinearGradient(0, debogY, 0, h);
+      debogGrad.addColorStop(0, '#4A2C16');
+      debogGrad.addColorStop(0.35, '#2E1A0C');
+      debogGrad.addColorStop(1, '#160D07');
+      kCtx.fillStyle = debogGrad;
+      kCtx.fillRect(0, debogY, w, h - debogY);
+
+      kCtx.strokeStyle = '#D97706';
+      kCtx.lineWidth = 2;
+      kCtx.beginPath();
+      kCtx.moveTo(0, debogY);
+      kCtx.lineTo(w, debogY);
+      kCtx.stroke();
+
+      // 4. Articulated Wayang Character
+      drawWayangPuppet(kCtx, w, h, timeSec);
+
+      // 5. Magic Fire & Lightning Particles
+      updateAndDrawParticles(kCtx);
+
+      requestAnimationFrame(renderStageLoop);
+    }
+
+    // =========================================================================
+    // 7. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    function bindUIEvents() {
+      // Hero & PiP Camera Start Buttons
+      document.getElementById('btnHeroStartCamera').addEventListener('click', startLaptopCamera);
+      document.getElementById('btnPipStartCam').addEventListener('click', startLaptopCamera);
+
+      document.getElementById('btnDismissModalPreview').addEventListener('click', () => {
+        document.getElementById('cameraStartModal').classList.add('hidden');
+      });
+
+      // Tokoh Wayang Switcher (Arjuna, Gatotkaca, Bima)
+      document.querySelectorAll('.tokoh-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const chosen = btn.getAttribute('data-tokoh');
+          if (!TOKOH_THEMES[chosen]) return;
+          appState.tokoh = chosen;
+
+          document.querySelectorAll('.tokoh-btn').forEach((b) => {
+            b.className = 'tokoh-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-200 hover:bg-amber-500/20 transition-all';
+          });
+          btn.className = 'tokoh-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-500 text-jati-950 transition-all';
+
+          const info = TOKOH_THEMES[chosen];
+          document.getElementById('dalangNarrationLine').textContent = `"Mijil sang ${info.name} ing madyaning kelir, siyaga nampi dhawuh lan ngudi bebener!"`;
+          playGamelanNote(5, 0.08);
+          speakDalangIndonesian(`Mijil sang ${info.name} ing madyaning kelir.`);
+        });
+      });
+
+      // Voice Dalang Toggle
+      document.getElementById('btnToggleVoice').addEventListener('click', () => {
+        appState.voiceEnabled = !appState.voiceEnabled;
+        const icon = document.getElementById('voiceIcon');
+        icon.textContent = appState.voiceEnabled ? '🔊' : '🔇';
+        if (appState.voiceEnabled) {
+          const currentText = document.getElementById('dalangNarrationLine').textContent.replace(/"/g, '');
+          speakDalangIndonesian(currentText);
+        } else if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        }
+      });
+
+      document.getElementById('btnSpeakNow').addEventListener('click', () => {
+        appState.voiceEnabled = true;
+        document.getElementById('voiceIcon').textContent = '🔊';
+        const currentText = document.getElementById('dalangNarrationLine').textContent.replace(/"/g, '');
+        speakDalangIndonesian(currentText);
+      });
+
+      // Gamelan Audio Toggle
+      document.getElementById('btnToggleGamelan').addEventListener('click', () => {
+        appState.gamelanEnabled = !appState.gamelanEnabled;
+        const btn = document.getElementById('btnToggleGamelan');
+        btn.innerHTML = appState.gamelanEnabled
+          ? '<span>🎵</span><span class="hidden sm:inline">Gamelan: ON</span>'
+          : '<span>🔕</span><span class="hidden sm:inline">Gamelan: OFF</span>';
+        if (appState.gamelanEnabled) playGamelanNote(2, 0.08);
+      });
+
+      // Calibration Drawer Toggle
+      const drawer = document.getElementById('calibrationDrawer');
+      document.getElementById('btnToggleSettings').addEventListener('click', () => {
+        drawer.classList.toggle('hidden');
+      });
+      document.getElementById('btnCloseSettings').addEventListener('click', () => {
+        drawer.classList.add('hidden');
+      });
+
+      // Mirror Mode Toggle
+      document.getElementById('btnToggleMirror').addEventListener('click', (e) => {
+        appState.mirrorMode = !appState.mirrorMode;
+        e.target.textContent = appState.mirrorMode ? 'Mirror: ON' : 'Mirror: OFF';
+      });
+
+      // Sensitivity Slider
+      document.getElementById('sensitivitySlider').addEventListener('input', (e) => {
+        appState.sensitivity = parseFloat(e.target.value);
+        document.getElementById('sensitivityValLabel').textContent = `${appState.sensitivity.toFixed(1)}x`;
+      });
+
+      // Recalibrate Neutral Center
+      document.getElementById('btnRecalibrateNeutral').addEventListener('click', () => {
+        targetPalms.L = { x: 0.35, y: 0.55, active: false };
+        targetPalms.R = { x: 0.65, y: 0.55, active: false };
+        FINGER_LIST.forEach((f) => { targetFingers[f.id] = 0.8; });
+        playGamelanNote(0, 0.08);
+      });
+
+      window.addEventListener('resize', resizeKelirCanvas);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeKelirCanvas();
+      buildTenFingerPills();
+      bindUIEvents();
+      requestAnimationFrame(renderStageLoop);
+    });
+  </script>
+</body>
+</html>
